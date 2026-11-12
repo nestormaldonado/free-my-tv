@@ -645,6 +645,8 @@ final class HomeApps {
                 }
                 break;
             case LIVE_TV:
+                // This TV: the Live TV button goes to HDMI 3 (Fire OS numbers HDMI from HW2), not the antenna.
+                if (HomeMode.AMAZON && FIRE_LIVE_TV_HW > 0 && fireSwitch(a, FIRE_LIVE_TV_HW, it.label)) return true;
                 intent = liveTv(a);
                 break;
             case INPUT:
@@ -699,17 +701,22 @@ final class HomeApps {
      */
     private static final Pattern HW = Pattern.compile("/HW(\\d+)$");
 
+    /** Live TV button on Fire TV: the input's hardware number to switch to (4 = HDMI 3), or 0 for the antenna. */
+    private static final int FIRE_LIVE_TV_HW = 4;
+
     private static boolean fireInput(Context c, Item it) {
         Matcher m = HW.matcher(it.inputId);
-        if (!m.find()) return false;
+        return m.find() && fireSwitch(c, Integer.parseInt(m.group(1)), it.label);
+    }
+
+    private static boolean fireSwitch(Context c, int hardware, String label) {
         Intent sw = new Intent().setComponent(new ComponentName("com.amazon.tv.inputpreference.service",
                 "com.amazon.tv.inputpreference.service.KaminoInputSwitchService"));
         if (c.getPackageManager().resolveService(sw, 0) == null) return false;
         try {
-            int hardware = Integer.parseInt(m.group(1));
             int inputType = "AFTDEC012E".equalsIgnoreCase(Build.MODEL) && hardware == 5 ? 10 : hardware;
             if (c.startService(sw.putExtra("inputType", inputType)) == null) return false;
-            AppLog.w("Fire TV input: HW" + hardware + " (type " + inputType + ") for " + it.label);
+            AppLog.w("Fire TV input: HW" + hardware + " (type " + inputType + ") for " + label);
             return true;
         } catch (RuntimeException e) {
             AppLog.w("Amazon's input switch: " + e.getMessage());
