@@ -215,6 +215,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private boolean menuOpen;
     private int menuIndex;
     private WatchNext.Item menuItem;
+    private HomeApps.Item menuApp;     // ☰ on an app of the shelf or of More apps (menuAppBelow) instead of a card
+    private boolean menuAppBelow;
     private String menuTitle = "", menuSub = "";
     private float menuOptionsTop;
     private Paint menuTitlePaint, menuSubPaint, menuOptionPaint;
@@ -304,6 +306,12 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private final Spring drawer = new Spring(0.46f, 0.92f, 0);
     private boolean drawerOpen;
     private int drawerIndex;
+    // Home Settings > Below the shelf = More apps: the drawer holds rows of the apps picked there, as the shelf's cards
+    private boolean drawerApps;
+    private int drawerCols = 1, drawerTopRow;   // the first row shown (rows out of sight sit far above the screen)
+    private String[] drawerLabels;
+    private static final float APPS_TOP = 520, APPS_PITCH = 182;
+    private static final int APPS_ROWS = 3;
 
     // "All Apps" sheet
     private List<HomeApps.Item> others = new ArrayList<>();
@@ -354,6 +362,15 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private final Paint imageFill = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+    // Top of the screen = Focused app: the shelf's focused app, large (its card, its name, how to open it)
+    private Paint lAppName, lAppHint;
+    private TextPaint drawerBig;
+    private String bigKey, bigName = "", bigHint = "";
+    private LinearGradient bigShader;
+    private String[] drawerBigLabels;
+    private static final float BIG_TOP = 236, BIG_H = 360, BIG_GAP = 64;
+    private boolean thickFocus;   // Home Settings > Thick focus frame, read at each reload (not while drawing)
     private final Paint sheen = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint veil = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -856,7 +873,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         // Sized to what they draw (the glass and its shadow; the grown tiles and their shadows): smaller layers are
         // cheaper for the GPU to composite on every frame of the drawer animation.
         measure(platter, width, Math.round(320 * kk));
-        measure(tiles, width, Math.round(270 * kk));
+        measure(tiles, width, Math.round(300 * kk));   // 30 above the grown tile: the thick focus frame
         measure(drawerLayer, width, Math.round(600 * kk));
         measure(sheetLayer, width, height);
         measure(menuLayer, width, height);
@@ -876,7 +893,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         place(heroLayer, 0, 0);
         place(status, statusWide ? 0 : width - status.getMeasuredWidth(), 0);
         place(platter, 0, Math.round(750 * kk));
-        place(tiles, 0, Math.round(790 * kk));
+        place(tiles, 0, Math.round(760 * kk));
         place(drawerLayer, 0, Math.round(470 * kk));
         sheetLayer.layout(0, 0, width, height);
         menuLayer.layout(0, 0, width, height);
@@ -971,6 +988,11 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         lClock.setLetterSpacing(-0.01f);
         lWeather = Ui.text(Ui.medium, 34 * k, L_DIM);
         lClockQuote = Ui.numbers(Ui.medium, 28 * k, L_DIM);
+        lAppName = Ui.text(Ui.displaySemibold, 96 * k, L_INK);
+        lAppHint = Ui.text(Ui.medium, 40 * k, L_DIM);
+        drawerBig = new TextPaint(Ui.text(Ui.semibold, 34 * k, 0xFFFFFFFF));
+        drawerBig.setTextAlign(Paint.Align.CENTER);
+        bigKey = null;
         lightGradient = tintShade = null;
         buttonPaint = Ui.text(Ui.semibold, 29 * k, INK);
         capsuleText = Ui.numbers(Ui.medium, 29 * k, 0xF2FFFFFF);
@@ -1017,6 +1039,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         border.setStyle(Paint.Style.STROKE);
         border.setStrokeWidth(2 * k);
         rim.setStyle(Paint.Style.STROKE);
+        ring.setStyle(Paint.Style.STROKE);
         rim.setStrokeWidth(2.5f * k);
         onPlaying();   // the line fits the new size; a title that came before the first layout bounces and is said now
     }
@@ -1448,6 +1471,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         lClock.setColor(tone(L_INK, WHITE));
         lWeather.setColor(tone(L_DIM, 0xFF98989D));
         lClockQuote.setColor(tone(L_DIM, 0xFF98989D));
+        lAppName.setColor(tone(L_INK, WHITE));
+        lAppHint.setColor(tone(L_DIM, 0xFF98989D));
         staleQuote.setColor(tone(L_FAINT, 0x99FFFFFF));
         if (continueMode()) applyWatchContrast();
     }
@@ -1648,6 +1673,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     private void setShelf(List<HomeApps.Item> list) {
         wake();
+        if (appMode()) heroDirty = true;   // the large focused app may be another one now
         cancelReorder(true);    // the list changed under the move (an app installed or removed)
         tileShaders = new LinearGradient[0];
         boolean same = list.size() == shelf.size();
@@ -1987,6 +2013,25 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         } else {
             if (it.tile != null) roundImage(c, it.tile, it.tileShader, cell, r);
         }
+        focusRing(c, cell, r, f);
+    }
+
+    /**
+     * Home Settings > Thick focus frame, for eyes that miss the grown tile: a thick white frame a little out from the
+     * focused card, edged in black so it shows on the light sky and on the dark one alike.
+     */
+    private void focusRing(Canvas c, RectF cell, float r, float f) {
+        if (!thickFocus || f < 0.02f) return;
+        float a = Ui.clamp(f), stroke = 7 * k, out = 6 * k + stroke / 2;
+        tmp.set(cell);
+        tmp.inset(-out, -out);
+        float rr = r + out;
+        ring.setStrokeWidth(stroke + 5 * k);
+        ring.setColor(Ui.alpha(0xFF000000, 0.6f * a));
+        c.drawRoundRect(tmp, rr, rr, ring);
+        ring.setStrokeWidth(stroke);
+        ring.setColor(Ui.alpha(0xFFFFFFFF, a));
+        c.drawRoundRect(tmp, rr, rr, ring);
     }
 
     /**
@@ -2065,6 +2110,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     // MARK: - Bottom drawer
 
     private static List<HomeApps.Item> drawerList(Context c) {
+        if (Prefs.BELOW_APPS.equals(Prefs.below())) return HomeApps.belowApps(c);
         List<HomeApps.Item> list = HomeApps.allInputs(c);
         list.addAll(HomeApps.drawerShortcuts(c));
         list.addAll(HomeAssistant.items(c));   // empty unless configured and on in Home Settings
@@ -2080,6 +2126,12 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         }
         int home = inputs;
         while (home < list.size() && list.get(home).kind != HomeApps.HOME_ASSISTANT) home++;
+        boolean apps = Prefs.BELOW_APPS.equals(Prefs.below());
+        if (apps != drawerApps) {
+            drawerApps = apps;
+            same = false;
+            if (drawerOpen) closeDrawer();
+        }
         drawerItems = list;
         drawerInputs = inputs;
         drawerHome = home;
@@ -2098,6 +2150,10 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     }
 
     private void layoutDrawer() {
+        if (drawerApps) {
+            layoutDrawerApps();
+            return;
+        }
         int n = drawerItems.size();
         float left = MARGIN * k, right = CONTENT_R * k;
         float gap = 18 * k, groupGap = 56 * k;
@@ -2129,12 +2185,59 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         drawerDirty = true;
     }
 
+    /** More apps: rows of the shelf's 16:9 cards, from the shelf's left edge, APPS_ROWS of them in sight. */
+    private void layoutDrawerApps() {
+        int n = drawerItems.size();
+        float left = MARGIN * k, gap = TILE_GAP * k, tw = L_TILE_H * 16f / 9 * k, th = L_TILE_H * k;
+        drawerCols = Math.max(1, (int) ((CONTENT_R * k - left + gap) / (tw + gap)));
+        int rows = (n + drawerCols - 1) / drawerCols;
+        drawerTopRow = Math.max(0, Math.min(drawerTopRow, rows - APPS_ROWS));
+        for (int i = 0; i < n; i++) {
+            int row = i / drawerCols - drawerTopRow;
+            float x = left + (i % drawerCols) * (tw + gap);
+            // Out of sight: far above, so neither a click nor TalkBack finds it under the shelf.
+            float y = row >= 0 && row < APPS_ROWS ? (APPS_TOP + row * APPS_PITCH) * k : -10_000;
+            drawerRects[i].set(x, y, x + tw, y + th);
+            snap(drawerRects[i]);
+        }
+        drawerLabels = null;
+        drawerBigLabels = null;
+        drawerDirty = true;
+    }
+
+    /** More apps: the arrows in the grid; ▲ from its first row goes back to the shelf. False when nothing moved. */
+    private boolean moveDrawerApps(int dx, int dy) {
+        int n = drawerItems.size(), cols = drawerCols, row = drawerIndex / cols, next = drawerIndex;
+        if (dx != 0) {
+            int candidate = drawerIndex + dx;
+            if (candidate >= 0 && candidate < n && candidate / cols == row) next = candidate;
+        } else if (dy < 0 && row == 0) {
+            closeDrawer();
+            return true;
+        } else {
+            int target = row + dy, rows = (n + cols - 1) / cols;
+            if (target >= 0 && target < rows) next = Math.min(n - 1, target * cols + drawerIndex % cols);
+        }
+        if (next == drawerIndex) return false;
+        drawerIndex = next;
+        int r = next / cols;
+        if (r < drawerTopRow || r >= drawerTopRow + APPS_ROWS) {
+            drawerTopRow = r < drawerTopRow ? r : r - APPS_ROWS + 1;
+            layoutDrawerApps();
+        }
+        return true;
+    }
+
     private void openDrawer() {
         if (drawerItems.isEmpty()) return;
         drawerOpen = true;
         drawer.target = 1;
         zone = Z_DRAWER;
-        drawerIndex = shelf.isEmpty() ? 0 : nearest(drawerRects, tileRects[shelfIndex].centerX());
+        if (drawerApps && drawerTopRow != 0) {
+            drawerTopRow = 0;
+            layoutDrawerApps();
+        }
+        drawerIndex = shelf.isEmpty() ? 0 : nearest(drawerRects, drawerApps ? drawerCols : drawerRects.length, tileRects[shelfIndex].centerX());
         for (int i = 0; i < drawerFocus.length; i++) drawerFocus[i].snap(i == drawerIndex ? 1 : 0);
         drawerDirty = true;
         readHome();
@@ -2213,6 +2316,10 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     private void drawDrawer(Canvas c) {
         if (drawerItems.isEmpty()) return;
+        if (drawerApps) {
+            drawDrawerApps(c);
+            return;
+        }
         rowTitle.setColor(tone(L_DIM, 0xB3FFFFFF));
         cardTitle.setColor(tone(L_DIM, 0xB3FFFFFF));
         cardText.setColor(drawerInk(0.95f));
@@ -2233,6 +2340,42 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         if (top >= 0) drawDrawerTile(c, top);
         if (Prefs.weather()) drawWeatherCard(c, weatherCard);
         if (Prefs.quotes() && HomeData.active().length > 0) drawQuotesCard(c, quotesCard);
+    }
+
+    private void drawDrawerApps(Canvas c) {
+        int n = drawerItems.size();
+        if (drawerLabels == null || drawerLabels.length != n) {
+            drawerLabels = new String[n];
+            for (int i = 0; i < n; i++) {
+                drawerLabels[i] = TextUtils.ellipsize(drawerItems.get(i).label, gridLabel, drawerRects[i].width() + 20 * k,
+                        TextUtils.TruncateAt.END).toString();
+            }
+        }
+        int top = -1;
+        for (int i = 0; i < n; i++) if (drawerFocus[i].value > 0.02f && (top < 0 || drawerFocus[i].value > drawerFocus[top].value)) top = i;
+        for (int i = 0; i < n; i++) if (i != top) drawDrawerApp(c, i);
+        if (top >= 0) drawDrawerApp(c, top);
+    }
+
+    /** A More apps card: the app's TV art, as All Apps shows it, grown like the shelf's when focused, its name below. */
+    private void drawDrawerApp(Canvas c, int i) {
+        RectF base = drawerRects[i];
+        if (base.bottom < 0) return;   // a row out of sight
+        float f = drawerFocus[i].value;
+        drawCard(c, drawerItems.get(i), base, 20 * k, f, FOCUS_GROW * 0.5f);
+        focusRing(c, cell, 20 * k * (1 + FOCUS_GROW * 0.5f * f), f);   // drawCard left the grown card in `cell`
+        if (appMode() && f > 0.5f) {   // the top is out of sight here: the focused app's name, larger and bolder
+            if (drawerBigLabels == null || drawerBigLabels.length != drawerItems.size()) drawerBigLabels = new String[drawerItems.size()];
+            if (drawerBigLabels[i] == null) {
+                drawerBigLabels[i] = TextUtils.ellipsize(drawerItems.get(i).label, drawerBig,
+                        base.width() + 48 * k, TextUtils.TruncateAt.END).toString();
+            }
+            drawerBig.setColor(tone(L_INK, 0xFFFFFFFF));
+            c.drawText(drawerBigLabels[i], base.centerX(), base.bottom + 50 * k, drawerBig);
+            return;
+        }
+        gridLabel.setColor(blend(tone(L_DIM, 0x99FFFFFF), tone(L_INK, 0xFFFFFFFF), Ui.clamp(f)));
+        c.drawText(drawerLabels[i], base.centerX(), base.bottom + (36 + 10 * f) * k, gridLabel);
     }
 
     /** Square drawer button: symbol and name; an input with no device is dimmed. Focused: white, with dark text. */
@@ -2443,6 +2586,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         revealShelf(snap);
         // Only the group whose focus changed is redrawn (moving along the shelf doesn't redraw the hero or capsule).
         boolean tilesChanged = aim(tileFocus, !sheetOpen && zone == Z_SHELF ? shelfIndex : -1, snap);
+        if (tilesChanged && appMode()) heroDirty = true;   // the large app follows the shelf's focus
         boolean statusChanged = aim(statusFocus, !sheetOpen && zone == Z_STATUS ? statusIndex : -1, snap);
         boolean drawerChanged = aim(drawerFocus, !sheetOpen && zone == Z_DRAWER ? drawerIndex : -1, snap);
         boolean heroChanged = heroFocus.target != (!sheetOpen && zone == Z_HERO ? 1 : 0);
@@ -2761,6 +2905,10 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
                 else if (s == null && recent != null && shelf == from && !keepOrder) showRecent(recent);
                 if (apps && keepOrder) appsStale = true;
                 setStatusItems(st);
+                if (thickFocus != Prefs.thickFocus()) {
+                    thickFocus = !thickFocus;
+                    tilesDirty = drawerDirty = true;
+                }
                 setDrawerItems(d);
                 if (o != null && !sheetOpen) setOthers(o);
                 else if (o != null) appsStale = true;   // All Apps is open: its list comes next time
@@ -3138,6 +3286,9 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
                     okDown = okHeld = false;
                 }
                 return true;
+            case KeyEvent.KEYCODE_MENU:   // ☰ on an app: its menu
+                if (down && e.getRepeatCount() == 0) return showAppMenu();
+                return menuOpen;
             case KeyEvent.KEYCODE_SETTINGS:
             case KeyEvent.KEYCODE_NOTIFICATION:
                 // The remote's Settings button opens TV Settings; ours stay on the gear on screen. TCL's and Hisense's
@@ -3196,7 +3347,10 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
                         return;
                     }
                 } else {
-                    if (drawerItems.isEmpty()) return;
+                    if (drawerItems.isEmpty()) {
+                        if (drawerApps) showToast(Ui.tr("Pick the apps for here in Home Settings > Below the shelf."));
+                        return;
+                    }
                     openDrawer();
                 }
                 break;
@@ -3240,7 +3394,9 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
                 break;
             }
             default:
-                if (dx != 0) {
+                if (drawerApps) {
+                    if (!moveDrawerApps(dx, dy)) return;
+                } else if (dx != 0) {
                     int next = Math.max(0, Math.min(drawerItems.size() - 1, drawerIndex + dx));
                     if (next == drawerIndex) return;
                     drawerIndex = next;
@@ -3754,7 +3910,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
                 return recents.count() == 0 ? Ui.tr("Recent Apps") + ". " + recents.emptyText() : recents.spoken(i);
             case MENU_ITEMS:
                 if (!menuOpen || i >= menuOptions.length) return "";
-                return (i == 0 && menuItem != null ? menuItem.title + ". " : "") + menuOptions[i] + ", "
+                return (i == 0 && menuItem != null ? menuItem.title + ". " : i == 0 && menuApp != null ? menuApp.label + ". " : "")
+                        + menuOptions[i] + ", "
                         + Ui.trf("{i} of {n}", "i", i + 1, "n", menuOptions.length);
             case GRID:
                 if (i >= others.size()) return "";
@@ -3888,7 +4045,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     /** The drawer's widgets that are on (0 weather, 1 quotes), with the drawer open. */
     private List<Integer> widgets() {
         List<Integer> out = new ArrayList<>();
-        if (!drawerOpen) return out;
+        if (!drawerOpen || drawerApps) return out;
         if (Prefs.weather()) out.add(0);
         if (Prefs.quotes() && HomeData.active().length > 0) out.add(1);
         return out;
@@ -4135,7 +4292,12 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     /** The clock, the date and the weather: nothing at the top, or picks without a TMDB key. */
     private boolean clockMode() {
-        return !picksMode() && !continueMode();
+        return !picksMode() && !continueMode() && !appMode();
+    }
+
+    /** Top of the screen = Focused app: the shelf's focused app, large, for eyes that miss a tile growing. */
+    private boolean appMode() {
+        return topMode.equals(Prefs.TOP_APP);
     }
 
     private boolean continueMode() {
@@ -4396,6 +4558,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private void showMenu() {
         if (menuOpen || !canHold() || menuTitlePaint == null) return;
         menuItem = watching.get(watchIndex);
+        menuApp = null;
         float width = (MENU_W - 2 * MENU_PAD) * k;
         String title = menuItem.title + (menuItem.episode != null ? " · " + menuItem.episode : "");
         menuTitle = TextUtils.ellipsize(title, new TextPaint(menuTitlePaint), width, TextUtils.TruncateAt.END).toString();
@@ -4404,6 +4567,34 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         menuOptions[0] = Ui.tr("Hide from Continue Watching");
         menuOptions[1] = Ui.tr("Open the app");
         menuOptions[2] = Ui.tr("Cancel");
+        openMenuPanel();
+    }
+
+    /**
+     * ☰ on an app of the shelf or of More apps: Uninstall (Android's own dialog asks first; only apps installed on the
+     * TV), Remove from here, Cancel.
+     */
+    private boolean showAppMenu() {
+        if (menuOpen || sheetOpen || reordering || menuTitlePaint == null) return false;
+        HomeApps.Item it;
+        if (zone == Z_SHELF && shelfIndex < shelf.size()) it = shelf.get(shelfIndex);
+        else if (zone == Z_DRAWER && drawerApps && drawerIndex < drawerItems.size()) it = drawerItems.get(drawerIndex);
+        else return false;
+        if (it.kind != HomeApps.APP || it.pkg == null) return false;
+        menuItem = null;
+        menuApp = it;
+        menuAppBelow = zone == Z_DRAWER;
+        menuTitle = TextUtils.ellipsize(it.label, new TextPaint(menuTitlePaint), (MENU_W - 2 * MENU_PAD) * k,
+                TextUtils.TruncateAt.END).toString();
+        menuSub = "";
+        menuOptions[0] = Ui.tr("Uninstall");
+        menuOptions[1] = menuAppBelow ? Ui.tr("Remove from More apps") : Ui.tr("Remove from the shelf");
+        menuOptions[2] = Ui.tr("Cancel");
+        openMenuPanel();
+        return true;
+    }
+
+    private void openMenuPanel() {
         layoutMenu();
         menuOpen = true;
         menuIndex = 0;
@@ -4494,8 +4685,14 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     private void pickMenu() {
         WatchNext.Item it = menuItem;
+        HomeApps.Item app = menuApp;
+        menuApp = null;
         int choice = menuIndex;
         closeMenu(false);
+        if (app != null) {
+            pickAppMenu(app, choice);
+            return;
+        }
         if (it == null) return;
         if (choice == 0) {
             click.open();
@@ -4507,6 +4704,45 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         } else {
             click.move();
         }
+    }
+
+    private void pickAppMenu(HomeApps.Item app, int choice) {
+        if (choice == 0) {
+            click.open();
+            uninstall(app);
+        } else if (choice == 1) {
+            click.move();
+            removeHere(app.pkg, menuAppBelow);
+        } else {
+            click.move();
+        }
+    }
+
+    /** Android's uninstall dialog, which asks first; never for an app that came with the TV, nor for Free My TV. */
+    private void uninstall(HomeApps.Item it) {
+        if (!HomeApps.removable(getContext(), it.pkg)) {
+            showToast(Ui.tr("This app came with the TV: it can't be uninstalled."));
+            return;
+        }
+        try {
+            activity.startActivity(new Intent(Intent.ACTION_DELETE, android.net.Uri.parse("package:" + it.pkg))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (ActivityNotFoundException | SecurityException e) {
+            AppLog.w("couldn't uninstall " + it.pkg + ": " + e.getMessage());
+            showToast(Ui.trf("Couldn't uninstall {app}.", "app", it.label));
+        }
+    }
+
+    /** Off the shelf or out of More apps, still installed (Settings puts it back). */
+    private void removeHere(String pkg, boolean below) {
+        List<String> list = new ArrayList<>(below ? Prefs.belowApps() : HomeApps.shelfPackages(getContext()));
+        list.remove(pkg);
+        if (below) Prefs.setBelowApps(list); else Prefs.setShelf(list);
+        if (below && list.isEmpty() && drawerOpen) {
+            closeDrawer();
+            retarget(false);
+        }
+        reload();
     }
 
     /** Remembered (Settings > Home Settings shows it again) and taken off the row now; the focus stays in place. */
@@ -4682,6 +4918,11 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     private void drawLightTop(Canvas c) {
         applyTone();
+        if (appMode()) {
+            titleRight = 0;
+            if (!drawFocusedApp(c)) drawClock(c);   // the focus is up on the buttons: the clock, as without an app
+            return;
+        }
         if (clockMode()) {
             titleRight = 0;
             drawClock(c);
@@ -4731,6 +4972,45 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     private boolean picksOn() {
         return Recs.hasKey(getContext());
+    }
+
+    /** The shelf's focused app as a large card (its shelf look), its name and "OK opens it". False with no app focused. */
+    private boolean drawFocusedApp(Canvas c) {
+        if (zone != Z_SHELF || shelfIndex >= shelf.size()) return false;
+        HomeApps.Item it = shelf.get(shelfIndex);
+        float bh = BIG_H * k, bw = bh * 16 / 9, r = TILE_RADIUS * k * BIG_H / L_TILE_H;
+        cell.set(MARGIN * k, BIG_TOP * k, MARGIN * k + bw, BIG_TOP * k + bh);
+        int[] style = TILE_STYLE.get(it.key);
+        if (!it.key.equals(bigKey)) {   // made once per app, not on every frame
+            bigKey = it.key;
+            bigShader = style == null ? null : new LinearGradient(0, cell.top, 0, cell.bottom, style[0], style[1], Shader.TileMode.CLAMP);
+            float room = CONTENT_R * k - cell.right - BIG_GAP * k;
+            bigName = TextUtils.ellipsize(it.label, new TextPaint(lAppName), room, TextUtils.TruncateAt.END).toString();
+            bigHint = TextUtils.ellipsize(Ui.tr("Press OK to open it"), new TextPaint(lAppHint), room, TextUtils.TruncateAt.END).toString();
+        }
+        tmp.set(cell);
+        tmp.offset(0, 18 * k);
+        shadowDeep.setColor(Ui.alpha(0xFF000000, tone(0.22f, 0.4f)));
+        shadows.draw(c, tmp, r, DEEP_BLUR * k, shadowDeep);
+        Bitmap logo = it.logo == null ? null : style != null && style[2] == 2 && it.logoDark != null ? it.logoDark : it.logo;
+        if (logo != null) {
+            tileFill.setShader(bigShader);
+            if (bigShader == null) tileFill.setColor(0xFF161618);
+            c.drawRoundRect(cell, r, r, tileFill);
+            tileFill.setShader(null);
+            // The shelf's optical size: the same amount of ink for every logo, at most 76% × 58% of the card.
+            float lw = logo.getWidth(), lh = logo.getHeight();
+            float scale = (float) Math.sqrt(bw * bh * 0.085f / (lw * lh * Math.max(0.08f, it.logoInk))) * it.logoScale;
+            scale = Math.min(scale, Math.min(bw * 0.76f / lw, bh * 0.58f / lh));
+            tmp.set(cell.centerX() - lw * scale / 2, cell.centerY() - lh * scale / 2, cell.centerX() + lw * scale / 2, cell.centerY() + lh * scale / 2);
+            c.drawBitmap(logo, null, tmp, imageFill);
+        } else if (it.tile != null) {
+            roundImage(c, it.tile, it.tileShader, cell, r);
+        }
+        float x = cell.right + BIG_GAP * k;
+        c.drawText(bigName, x - Ui.leftBearing(lAppName, bigName), cell.centerY() + Ui.halfCap(lAppName) - 10 * k, lAppName);
+        c.drawText(bigHint, x, cell.centerY() + Ui.halfCap(lAppName) + 70 * k, lAppHint);
+        return true;
     }
 
     private void drawClock(Canvas c) {
