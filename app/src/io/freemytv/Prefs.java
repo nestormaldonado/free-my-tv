@@ -450,6 +450,51 @@ final class Prefs {
 
     static void setBelowApps(List<String> packages) { put("belowApps", String.join(",", packages)); }
 
+    /**
+     * Home Settings > Netflix series: the one sent to the end of the shelf, {title number, name}, or null. A file, not
+     * SharedPreferences: TitleServer writes it from the key service's process, and :home must read what it wrote.
+     */
+    static String[] sentTitle() {
+        File f = new File(app.getFilesDir(), "sent-title");
+        synchronized (SENT) {
+            long stamp = f.lastModified() ^ f.length();
+            if (stamp != sentStamp) {
+                sentStamp = stamp;
+                sentRead = null;
+                try (BufferedReader r = new BufferedReader(new FileReader(f))) {
+                    String id = r.readLine(), name = r.readLine();
+                    if (NetflixTitles.id(id) != null && name != null && !name.trim().isEmpty()) sentRead = new String[] {id, name.trim()};
+                } catch (IOException ignored) {   // none sent
+                }
+            }
+            return sentRead == null ? null : sentRead.clone();
+        }
+    }
+
+    private static final Object SENT = new Object();
+    private static long sentStamp = Long.MIN_VALUE;
+    private static String[] sentRead;
+
+    /** Null or an empty id takes it off the shelf. Written whole and renamed into place. */
+    static void setSentTitle(String id, String name) {
+        File f = new File(app.getFilesDir(), "sent-title");
+        synchronized (SENT) {
+            if (id == null || id.isEmpty()) {
+                if (!f.delete() && f.exists()) AppLog.w("sent title: not removed");
+            } else {
+                File tmp = new File(app.getFilesDir(), "sent-title.tmp");
+                try (FileOutputStream out = new FileOutputStream(tmp)) {
+                    out.write((id + "\n" + name.replace('\n', ' ').replace('\r', ' ').trim() + "\n").getBytes(StandardCharsets.UTF_8));
+                } catch (IOException e) {
+                    AppLog.w("sent title: " + e.getMessage());
+                    return;
+                }
+                if (!tmp.renameTo(f)) AppLog.w("sent title: not saved");
+            }
+            sentStamp = Long.MIN_VALUE;   // read again, whatever the clock says
+        }
+    }
+
     // MARK: - Widgets and coins
 
     static boolean weather() { return sp().getBoolean("weather", true); }

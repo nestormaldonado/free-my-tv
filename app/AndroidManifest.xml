@@ -342,6 +342,18 @@
             android:process=":home"
             android:exported="false" />
 
+        <!-- tools/send_key.py sent title_token: TitleServer starts in :keys, where it lives. -->
+        <receiver
+            android:name=".TitleTokenSent"
+            android:process=":keys"
+            android:exported="false" />
+
+        <!-- TitleServer (in :keys) changed the series at the end of the shelf: :home shows it now. -->
+        <receiver
+            android:name=".TitleSent"
+            android:process=":home"
+            android:exported="false" />
+
         <!-- Lets the home screen and the screensaver read what apps are playing (their media sessions); it unbinds itself
              at once, so no process stays up for it. -->
         <service

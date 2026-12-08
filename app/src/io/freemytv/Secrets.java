@@ -2,6 +2,7 @@ package io.freemytv;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;
+import android.content.Intent;
 import android.content.Context;
 import android.database.Cursor;
 import android.database.MatrixCursor;
@@ -29,8 +30,9 @@ import java.util.List;
 public class Secrets extends ContentProvider {
     /** adb's shell (Process.SHELL_UID, which the SDK only names from Android 10). */
     private static final int SHELL_UID = 2000;
-    static final String IMMICH_KEY = "immich_api_key", HOME_ASSISTANT_TOKEN = "home_assistant_token";
-    private static final List<String> NAMES = Arrays.asList(IMMICH_KEY, HOME_ASSISTANT_TOKEN);
+    static final String IMMICH_KEY = "immich_api_key", HOME_ASSISTANT_TOKEN = "home_assistant_token",
+            TITLE_TOKEN = "title_token";   // TitleServer's password
+    private static final List<String> NAMES = Arrays.asList(IMMICH_KEY, HOME_ASSISTANT_TOKEN, TITLE_TOKEN);
 
     private static File file(Context c, String name) {
         return new File(new File(c.getFilesDir(), "secrets"), name);
@@ -82,6 +84,8 @@ public class Secrets extends ContentProvider {
                         boolean ok = whole(part) && part.renameTo(done);
                         if (!ok) part.delete();
                         AppLog.w("secrets: " + name + (ok ? " received" : " not received"));
+                        // TitleServer lives in the key service's process: it starts there now, not at the next restart.
+                        if (ok && TITLE_TOKEN.equals(name)) getContext().sendBroadcast(new Intent(getContext(), TitleTokenSent.class));
                     });
         } catch (IOException e) {
             throw new FileNotFoundException(e.getMessage());

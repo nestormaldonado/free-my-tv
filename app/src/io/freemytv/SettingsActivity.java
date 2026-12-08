@@ -1044,7 +1044,7 @@ public class SettingsActivity extends Activity {
         /** Home Settings: language, temperature, theme, its two times (only with the Schedule theme), background blur,
          *  clock, my photos, sounds, top of the screen, picks, Continue Watching's apps, watch from the screensaver,
          *  Android apps, folders in All Apps, status icons, Bluetooth audio, Recent Apps, at power-on, Live TV button,
-         *  burn-in protection, below the shelf, thick focus frame, weather, city, forecast, now playing, Home Assistant (only on builds with its address),
+         *  burn-in protection, below the shelf, thick focus frame, Netflix series, weather, city, forecast, now playing, Home Assistant (only on builds with its address),
          *  quotes, one row per coin, then the small clock, export and import settings, the TMDB and Watchmode keys and
          *  updates (the last row). These are the full list's numbers: `full` and `shownRow` convert from and to the
          *  rows on screen (the rows after the coins are counted from the end of the list on screen: smallClockRow,
@@ -1052,9 +1052,9 @@ public class SettingsActivity extends Activity {
         private static final int DARK_FROM_ROW = 3, DARK_UNTIL_ROW = 4, BLUR_ROW = 5, CLOCK_ROW = 6, PHOTOS_ROW = 7,
                 SOUNDS_ROW = 8, TOP_ROW = 9, PICKS_ROW = 10, WATCH_ROW = 11, SAVER_ROW = 12, ANDROID_APPS_ROW = 13,
                 FOLDERS_ROW = 14, STATUS_ICONS_ROW = 15, BLUETOOTH_ROW = 16, RECENTS_ROW = 17, POWER_ON_ROW = 18,
-                LIVE_BUTTON_ROW = 19, BURN_IN_ROW = 20, BELOW_ROW = 21, FOCUS_ROW = 22, WEATHER_ROW = 23, CITY_ROW = 24,
-                FORECAST_ROW = 25, PLAYING_ROW = 26, HOME_ROW = Config.HOME_ASSISTANT ? 27 : -1,
-                QUOTES_ROW = Config.HOME_ASSISTANT ? 28 : 27, COIN_ROWS = QUOTES_ROW + 1;
+                LIVE_BUTTON_ROW = 19, BURN_IN_ROW = 20, BELOW_ROW = 21, FOCUS_ROW = 22, TITLE_ROW = 23, WEATHER_ROW = 24,
+                CITY_ROW = 25, FORECAST_ROW = 26, PLAYING_ROW = 27, HOME_ROW = Config.HOME_ASSISTANT ? 28 : -1,
+                QUOTES_ROW = Config.HOME_ASSISTANT ? 29 : 28, COIN_ROWS = QUOTES_ROW + 1;
         /** No "home" on Xiaomi TVs: their remote sends one Home press as a burst of presses (HomeView.BURST_MS). */
         private static final String[] RECENTS = RemoteKeys.XIAOMI ? new String[] {"off", "drawer"}
                 : new String[] {"off", "drawer", "home"};
@@ -1133,6 +1133,7 @@ public class SettingsActivity extends Activity {
             l.add(Ui.tr("Burn-in protection"));
             l.add(Ui.tr("Below the shelf"));
             l.add(Ui.tr("Thick focus frame"));
+            l.add(Ui.tr("Netflix series"));
             l.add(Ui.tr("Weather widget"));
             l.add(Ui.tr("City"));
             l.add(Ui.tr("Forecast"));
@@ -1267,6 +1268,8 @@ public class SettingsActivity extends Activity {
             v[LIVE_BUTTON_ROW] = liveButtonValue();
             v[BELOW_ROW] = Prefs.BELOW_APPS.equals(Prefs.below()) ? Ui.tr("More apps") : Ui.tr("below|Drawer");
             v[FOCUS_ROW] = onOff(Prefs.thickFocus());
+            String[] sent = Prefs.sentTitle();
+            v[TITLE_ROW] = sent != null ? sent[1] : Ui.tr("None");
             v[ANDROID_APPS_ROW] = onOff(Prefs.androidApps());
             v[FOLDERS_ROW] = onOff(Prefs.appFolders());
             v[STATUS_ICONS_ROW] = onOff(Prefs.statusIcons());
@@ -1766,6 +1769,7 @@ public class SettingsActivity extends Activity {
                     Prefs.setBelow(Prefs.BELOW_APPS.equals(Prefs.below()) ? Prefs.BELOW_DRAWER : Prefs.BELOW_APPS);
                     break;
                 case FOCUS_ROW: Prefs.setThickFocus(!Prefs.thickFocus()); break;
+                case TITLE_ROW: askTitle(); return;
                 case ANDROID_APPS_ROW: Prefs.setAndroidApps(!Prefs.androidApps()); break;
                 case BURN_IN_ROW:
                     Prefs.setBurnIn(!Prefs.burnIn());
@@ -2452,6 +2456,55 @@ public class SettingsActivity extends Activity {
         }
 
         // MARK: - Shelf editor
+
+        /**
+         * Netflix series: a series sent to the end of the shelf (HomeApps.sentTitle), so it's there to open without
+         * searching. Its number or its page's address (netflix.com/title/…), and the name the card shows; set from
+         * afar through a remote-control app, since Settings shows where Netflix's own screens go black.
+         */
+        private void askTitle() {
+            String[] sent = Prefs.sentTitle();
+            android.widget.LinearLayout box = new android.widget.LinearLayout(activity);
+            box.setOrientation(android.widget.LinearLayout.VERTICAL);
+            int pad = Math.round(24 * getResources().getDisplayMetrics().density);
+            box.setPadding(pad, pad / 2, pad, 0);
+            EditText link = new EditText(activity), name = new EditText(activity);
+            link.setSingleLine(true);
+            link.setHint(Ui.tr("Link or number of the series"));
+            link.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            name.setSingleLine(true);
+            name.setHint(Ui.tr("Name on the card"));
+            name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+            if (sent != null) {
+                link.setText(sent[0]);
+                name.setText(sent[1]);
+            }
+            box.addView(link);
+            box.addView(name);
+            AlertDialog.Builder b = new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle(Ui.tr("Netflix series"))
+                    .setMessage(Ui.tr("It shows last on the shelf and opens Netflix at it."))
+                    .setView(box)
+                    .setPositiveButton(Ui.tr("Save"), (d, which) -> {
+                        String id = NetflixTitles.id(link.getText().toString());
+                        String shown = name.getText().toString().trim();
+                        if (id == null) {
+                            Toast.makeText(activity, Ui.tr("That isn't a Netflix series link or number."), Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        Prefs.setSentTitle(id, shown.isEmpty() ? "Netflix" : shown);
+                        invalidate();
+                        spoken.focusMoved();
+                    })
+                    .setNegativeButton(Ui.tr("Cancel"), null);
+            if (sent != null) b.setNeutralButton(Ui.tr("Remove"), (d, which) -> {
+                Prefs.setSentTitle(null, null);
+                invalidate();
+                spoken.focusMoved();
+            });
+            b.show();
+            link.requestFocus();
+        }
 
         /** OK on Below the shelf: which apps More apps holds, and their order (the shelf's candidates). */
         private void openBelowEditor() {

@@ -27,6 +27,7 @@ public class RemoteKeyService extends AccessibilityService {
 
     @Override protected void onServiceConnected() {
         super.onServiceConnected();
+        TitleServer.start(this);   // only with a title_token sent to the TV
         if (!HomeMode.AMAZON) return;
         // No remote button is ours on Fire TV, so the key filter goes: the system never waits for this service on a key
         // there, and no volume key is filtered (on TCL's Android 11 a filter alone made one press move two steps, #325).
@@ -104,4 +105,9 @@ public class RemoteKeyService extends AccessibilityService {
     }
 
     @Override public void onInterrupt() {}
+
+    @Override public void onDestroy() {
+        TitleServer.stop();   // Original, the watchdog, or the service turned off in the TV's settings
+        super.onDestroy();
+    }
 }

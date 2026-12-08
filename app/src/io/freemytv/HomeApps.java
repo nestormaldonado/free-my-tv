@@ -996,6 +996,65 @@ final class HomeApps {
         return items;
     }
 
+    /** The key of the series sent to the end of the shelf: never saved in the shelf's list (HomeView adds it). */
+    static final String TITLE_KEY = "title:netflix";
+    private static Bitmap titleCard;
+    private static String titleDrawn;
+
+    /**
+     * Home Settings > Netflix series: the series sent to the end of the shelf, a card that opens Netflix at it; null when
+     * none was sent or Netflix isn't installed. For older people and low vision: what to watch without searching.
+     */
+    static Item sentTitle(Context c) {
+        String[] t = Prefs.sentTitle();
+        if (t == null || launchIntent(c.getPackageManager(), "com.netflix.ninja") == null) return null;
+        Item it = new Item();
+        it.kind = APP;
+        it.pkg = "com.netflix.ninja";
+        it.key = TITLE_KEY;
+        it.label = t[1];
+        it.uri = NetflixTitles.uri(t[0]);
+        it.setTile(titleTile(t[1]));
+        return it;
+    }
+
+    /** Whether two sent series are the same card (null for none). */
+    static boolean sameTitle(Item a, Item b) {
+        return a == null ? b == null : b != null && a.uri.equals(b.uri) && a.label.equals(b.label);
+    }
+
+    /** Netflix's red with the series' name in large type, "Netflix" small above it: one card, made again for a new name. */
+    private static synchronized Bitmap titleTile(String name) {
+        if (titleCard != null && name.equals(titleDrawn)) return titleCard;
+        Bitmap b = Bitmap.createBitmap(TILE_W, TILE_H, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(b);
+        Paint bg = new Paint();
+        bg.setShader(new LinearGradient(0, 0, 0, TILE_H, 0xFFE50914, 0xFF7A0610, Shader.TileMode.CLAMP));
+        canvas.drawRect(0, 0, TILE_W, TILE_H, bg);
+        TextPaint small = new TextPaint(Ui.text(Ui.semibold, 26, 0xD9FFFFFF));
+        small.setTextAlign(Paint.Align.CENTER);
+        canvas.drawText("Netflix", TILE_W / 2f, TILE_H * 0.27f, small);
+        TextPaint big = new TextPaint(Ui.text(Ui.semibold, 50, 0xFFFFFFFF));
+        big.setTextAlign(Paint.Align.CENTER);
+        float room = TILE_W - 40, wide = big.measureText(name);
+        if (wide > room) big.setTextSize(Math.max(34, 50 * room / wide));
+        // Two lines when one would cut it (a long title), each centered.
+        if (big.measureText(name) <= room || name.indexOf(' ') < 0) {
+            canvas.drawText(TextUtils.ellipsize(name, big, room, TextUtils.TruncateAt.END).toString(), TILE_W / 2f, TILE_H * 0.64f, big);
+        } else {
+            int cut = name.lastIndexOf(' ', name.length() / 2 + 4);
+            if (cut <= 0) cut = name.indexOf(' ');
+            String one = name.substring(0, cut), two = name.substring(cut + 1);
+            canvas.drawText(TextUtils.ellipsize(one, big, room, TextUtils.TruncateAt.END).toString(), TILE_W / 2f, TILE_H * 0.56f, big);
+            canvas.drawText(TextUtils.ellipsize(two, big, room, TextUtils.TruncateAt.END).toString(), TILE_W / 2f, TILE_H * 0.83f, big);
+        }
+        b.setHasMipMap(true);
+        if (titleCard != null && titleCard != b) titleCard = null;   // the old one may still be on screen: let it go
+        titleCard = b;
+        titleDrawn = name;
+        return b;
+    }
+
     static List<Item> others(Context c) {
         PackageManager pm = c.getPackageManager();
         Set<String> skip = new HashSet<>();

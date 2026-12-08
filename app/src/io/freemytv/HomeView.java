@@ -715,6 +715,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     HomeView(Activity a) {
         super(a);
+        live = new java.lang.ref.WeakReference<>(this);
         activity = a;
         data = HomeData.get(a);
         recs = Recs.get(a);
@@ -1782,7 +1783,23 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         setShelf(ordered);
     }
 
+    /** Home Settings > Netflix series: the series sent to the end of the shelf, or null (HomeApps.sentTitle). */
+    private HomeApps.Item sentTitle;
+    /** The home screen showing in :home, for TitleSent (a series sent from a phone shows at once). */
+    private static java.lang.ref.WeakReference<HomeView> live = new java.lang.ref.WeakReference<>(null);
+
+    /** From TitleSent, on the main thread: the shelf reads the sent series again (nothing when no home screen is up). */
+    static void titleSent() {
+        HomeView v = live.get();
+        if (v != null && v.running) v.reload();
+    }
+
     private void setShelf(List<HomeApps.Item> list) {
+        // The sent series always comes last, after the apps (it's never in the saved list, nor in "Last opened first").
+        List<HomeApps.Item> withTitle = new ArrayList<>(list.size() + 1);
+        for (HomeApps.Item it : list) if (!HomeApps.TITLE_KEY.equals(it.key)) withTitle.add(it);
+        if (sentTitle != null) withTitle.add(sentTitle);
+        list = withTitle;
         wake();
         if (appMode()) heroDirty = true;   // the large focused app may be another one now
         cancelReorder(true);    // the list changed under the move (an app installed or removed)
@@ -3103,6 +3120,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             final List<HomeApps.Item> st = statusList(c);
             final List<HomeApps.Item> d = drawerList(c);
             final List<HomeApps.Item> b = Prefs.BELOW_APPS.equals(Prefs.below()) ? HomeApps.belowApps(c) : new ArrayList<>();
+            final HomeApps.Item title = HomeApps.sentTitle(c);
             final List<HomeApps.Item> o = apps ? HomeApps.groupFolders(HomeApps.others(c)) : null;
             final List<HomeApps.Item> top = apps || cvteNew ? HomeApps.topButtons(c) : null;   // they change with Prefs too
             // Only read when it's shown: with the picks or the clock, Continue Watching costs nothing.
@@ -3114,8 +3132,12 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
                 boolean keepOrder = reordering || pendingOrderSaves > 0 || orderAtLoad != orderRevision;
                 if (top != null && !keepOrder) setLightButtons(top);
                 setTopContent(mode, w, allowed);
+                boolean newTitle = !HomeApps.sameTitle(sentTitle, title);
+                sentTitle = title;
                 if (s != null && !keepOrder) setShelf(s);
                 else if (s == null && recent != null && shelf == from && !keepOrder) showRecent(recent);
+                else if (newTitle && !keepOrder) setShelf(shelf);
+                else if (newTitle) appsStale = true;
                 if (s != null && keepOrder) appsStale = true;
                 setStatusItems(st);
                 if (thickFocus != Prefs.thickFocus()) {
@@ -4064,6 +4086,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     /** What a person can move on the shelf: an app or an input (both save their place by key, see ShelfKeys). */
     private static boolean movable(HomeApps.Item it) {
+        if (HomeApps.TITLE_KEY.equals(it.key)) return false;   // the sent series stays last
         return it.pkg != null || it.kind == HomeApps.INPUT || it.kind == HomeApps.LIVE_TV;
     }
 
@@ -4201,7 +4224,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             if (appsStale && running) reloadSoon();
             return;
         }
-        for (HomeApps.Item it : shelf) order.add(ShelfKeys.stored(it.pkg, it.key));
+        for (HomeApps.Item it : shelf) if (!HomeApps.TITLE_KEY.equals(it.key)) order.add(ShelfKeys.stored(it.pkg, it.key));
         final Context c = getContext().getApplicationContext();
         pendingOrderSaves++;
         LOADER.execute(() -> {
@@ -5088,8 +5111,13 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         menuTitle = TextUtils.ellipsize(it.label, new TextPaint(menuTitlePaint), (MENU_W - 2 * MENU_PAD) * k,
                 TextUtils.TruncateAt.END).toString();
         menuSub = "";
-        menuOptions[0] = Ui.tr("Uninstall");
-        menuOptions[1] = menuAppBelow ? Ui.tr("Remove from More apps") : Ui.tr("Remove from the shelf");
+        if (HomeApps.TITLE_KEY.equals(it.key)) {   // the sent series: never Netflix's uninstall
+            menuOptions[0] = Ui.tr("Remove from the shelf");
+            menuOptions[1] = Ui.tr("Open Netflix");
+        } else {
+            menuOptions[0] = Ui.tr("Uninstall");
+            menuOptions[1] = menuAppBelow ? Ui.tr("Remove from More apps") : Ui.tr("Remove from the shelf");
+        }
         menuOptions[2] = Ui.tr("Cancel");
         openMenuPanel();
         return true;
@@ -5208,6 +5236,21 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     }
 
     private void pickAppMenu(HomeApps.Item app, int choice) {
+        if (HomeApps.TITLE_KEY.equals(app.key) && choice < 2) {
+            click.open();
+            if (choice == 0) {
+                Prefs.setSentTitle(null, null);
+                reload();
+            } else {
+                HomeApps.Item plain = new HomeApps.Item();
+                plain.kind = HomeApps.APP;
+                plain.pkg = app.pkg;
+                plain.key = app.pkg;
+                plain.label = "Netflix";
+                if (!HomeApps.open(activity, plain, this, w / 2, h / 2, 1, 1)) showToast(Ui.trf("Couldn't open {app}.", "app", "Netflix"));
+            }
+            return;
+        }
         if (choice == 0) {
             click.open();
             uninstall(app);

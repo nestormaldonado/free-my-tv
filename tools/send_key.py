@@ -11,6 +11,8 @@ app's private files (`content write` to its Secrets provider, which only adb may
 arrived (never for the key itself). Android 9 and newer: adb's `content write` isn't there on Android 8. Keys:
   immich_api_key   Immich > Account Settings > API Keys (asset.read, asset.view, asset.download and album.read).
                    Checked against immich_server from config.properties first, when it's set.
+  title_token      A password you choose (16 characters or more) for the page that sends a Netflix series to the
+                   end of the shelf from a phone: http://<the TV's address>:8730 (home network or a VPN only).
   home_assistant_token
                    Home Assistant > your profile > Security > Long-lived access tokens (a user of its own that isn't an
                    administrator is safest). Checked against home_assistant_url first, when it's set, with what each of
@@ -28,7 +30,7 @@ import urllib.error
 import urllib.request
 
 URI = 'content://io.freemytv.secrets/'
-NAMES = ('immich_api_key', 'home_assistant_token')
+NAMES = ('immich_api_key', 'home_assistant_token', 'title_token')
 SERIAL = []   # -s <ip>:5555 once connected, so a phone or another TV on adb doesn't get in the way
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -173,7 +175,13 @@ def check_home_assistant(token):
     return None
 
 
-CHECKS = {'immich_api_key': check_immich, 'home_assistant_token': check_home_assistant}
+def check_title_token(token):
+    if len(token) < 16:
+        return 'Use 16 characters or more: the page only asks for this password.'
+    return None
+
+
+CHECKS = {'immich_api_key': check_immich, 'home_assistant_token': check_home_assistant, 'title_token': check_title_token}
 
 
 def main():
