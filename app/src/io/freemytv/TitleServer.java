@@ -29,7 +29,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 final class TitleServer {
     static final int PORT = 8730;
-    private static final int MAX_HEAD = 8192, MAX_BODY = 4096, MAX_ANSWERING = 4, MAX_WRONG = 5, MIN_TOKEN = 16;
+    private static final int MAX_HEAD = 8192, MAX_BODY = 4096, MAX_ANSWERING = 4, MAX_WRONG = 5, MIN_TOKEN = 8;
     private static final long LOCK_MS = 10 * 60_000L;
 
     private static TitleServer running;
