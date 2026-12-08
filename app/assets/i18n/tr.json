@@ -80,7 +80,7 @@
  "For You": "Senin İçin",
  "Forecast": "Tahmin",
  "Free My TV is a TV app: install this APK on your Android TV or Google TV (freemytv.io), not on a phone.": "Free My TV bir TV uygulamasıdır: bu APK'yı telefona değil, Android TV veya Google TV'nize (freemytv.io) yükleyin.",
- "Free My TV is on. Turn on Free My TV in Settings > Accessibility, so the Home button brings it back.": "Free My TV açık. Ana ekran tuşunun geri getirmesi için Free My TV'yi Ayarlar > Erişilebilirlik'te açın.",
+ "Free My TV is on, but the Home button still opens Amazon's: turn on ADB debugging (Settings > My Fire TV > Developer options), then choose Free My TV again.": "Free My TV açık, ancak Ana Ekran düğmesi hâlâ Amazon ekranını açıyor: ADB hata ayıklamayı açın (Ayarlar > Fire TV'm > Geliştirici seçenekleri), sonra Free My TV'yi yeniden seçin.",
  "Free My TV is on: new home screen and screensaver, {n} apps turned off.": "Free My TV açık: yeni ana ekran ve ekran koruyucu, {n} uygulama kapatıldı.",
  "Free My TV is on: new home screen, {n} apps turned off.": "Free My TV açık: yeni ana ekran, {n} uygulama kapatıldı.",
  "Free My TV is on: the Home button brings it back.": "Free My TV açık: ana ekran tuşu geri getirir.",

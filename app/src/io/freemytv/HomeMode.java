@@ -583,10 +583,19 @@ final class HomeMode {
                 s.put("mode", FREE).put("since", System.currentTimeMillis()).put("homeReverted", false).put("error", "");
             } catch (JSONException ignored) {}
             save(c, s);
+            // Fire OS 8 doesn't list other apps' accessibility services in its settings: the TV's own ADB turns ours on.
+            if (!fireServiceOn(c)) {
+                try (Adb adb = connect(c, s)) {
+                    remoteService(c, adb, true);
+                    for (int i = 0; i < 20 && !fireServiceOn(c); i++) SystemClock.sleep(150);
+                } catch (IOException e) {
+                    AppLog.w("Fire TV: Home button service: " + e.getMessage());
+                }
+            }
             done(c, null);
             notice(c, fireServiceOn(c)
                     ? Ui.tr("Free My TV is on: the Home button brings it back.")
-                    : Ui.tr("Free My TV is on. Turn on Free My TV in Settings > Accessibility, so the Home button brings it back."));
+                    : Ui.tr("Free My TV is on, but the Home button still opens Amazon's: turn on ADB debugging (Settings > My Fire TV > Developer options), then choose Free My TV again."));
             return;
         }
         if (BRICKS) {

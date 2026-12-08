@@ -80,7 +80,7 @@
  "For You": "Για εσάς",
  "Forecast": "Πρόγνωση",
  "Free My TV is a TV app: install this APK on your Android TV or Google TV (freemytv.io), not on a phone.": "Το Free My TV είναι εφαρμογή για τηλεόραση: εγκαταστήστε αυτό το APK στο Android TV ή Google TV σας (freemytv.io), όχι σε κινητό.",
- "Free My TV is on. Turn on Free My TV in Settings > Accessibility, so the Home button brings it back.": "Το Free My TV είναι ενεργό. Ενεργοποιήστε το Free My TV στις Ρυθμίσεις > Προσβασιμότητα, ώστε το κουμπί Αρχικής να το επαναφέρει.",
+ "Free My TV is on, but the Home button still opens Amazon's: turn on ADB debugging (Settings > My Fire TV > Developer options), then choose Free My TV again.": "Το Free My TV είναι ενεργό, αλλά το κουμπί Αρχικής ανοίγει ακόμη την οθόνη της Amazon: ενεργοποιήστε τον εντοπισμό σφαλμάτων ADB (Ρυθμίσεις > Το Fire TV μου > Επιλογές προγραμματιστή) και διαλέξτε ξανά Free My TV.",
  "Free My TV is on: new home screen and screensaver, {n} apps turned off.": "Το Free My TV είναι ενεργό: νέα αρχική οθόνη και προφύλαξη οθόνης, απενεργοποιημένες εφαρμογές: {n}.",
  "Free My TV is on: new home screen, {n} apps turned off.": "Το Free My TV είναι ενεργό: νέα αρχική οθόνη, απενεργοποιημένες εφαρμογές: {n}.",
  "Free My TV is on: the Home button brings it back.": "Το Free My TV είναι ενεργό: το κουμπί Αρχικής το επαναφέρει.",

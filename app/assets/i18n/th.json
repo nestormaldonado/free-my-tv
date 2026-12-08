@@ -80,7 +80,7 @@
  "For You": "สำหรับคุณ",
  "Forecast": "พยากรณ์",
  "Free My TV is a TV app: install this APK on your Android TV or Google TV (freemytv.io), not on a phone.": "Free My TV เป็นแอปสำหรับทีวี: ติดตั้ง APK นี้บน Android TV หรือ Google TV ของคุณ (freemytv.io) ไม่ใช่บนโทรศัพท์",
- "Free My TV is on. Turn on Free My TV in Settings > Accessibility, so the Home button brings it back.": "Free My TV เปิดอยู่ เปิด Free My TV ในการตั้งค่า > การช่วยเหลือพิเศษ เพื่อให้ปุ่มหน้าหลักพากลับมา",
+ "Free My TV is on, but the Home button still opens Amazon's: turn on ADB debugging (Settings > My Fire TV > Developer options), then choose Free My TV again.": "เปิด Free My TV แล้ว แต่ปุ่มโฮมยังเปิดหน้าจอของ Amazon อยู่ ให้เปิดการแก้จุดบกพร่อง ADB (การตั้งค่า > My Fire TV > ตัวเลือกสำหรับนักพัฒนา) แล้วเลือก Free My TV อีกครั้ง",
  "Free My TV is on: new home screen and screensaver, {n} apps turned off.": "Free My TV เปิดอยู่: หน้าหลักและสกรีนเซฟเวอร์ใหม่ ปิดแอปไปแล้ว {n} รายการ",
  "Free My TV is on: new home screen, {n} apps turned off.": "Free My TV เปิดอยู่: หน้าหลักใหม่ ปิดแอปไปแล้ว {n} รายการ",
  "Free My TV is on: the Home button brings it back.": "Free My TV เปิดอยู่: ปุ่มหน้าหลักพากลับมา",

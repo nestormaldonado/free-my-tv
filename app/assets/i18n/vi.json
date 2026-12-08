@@ -80,7 +80,7 @@
  "For You": "Dành cho bạn",
  "Forecast": "Dự báo",
  "Free My TV is a TV app: install this APK on your Android TV or Google TV (freemytv.io), not on a phone.": "Free My TV là ứng dụng cho TV: hãy cài APK này trên Android TV hoặc Google TV của bạn (freemytv.io), không phải trên điện thoại.",
- "Free My TV is on. Turn on Free My TV in Settings > Accessibility, so the Home button brings it back.": "Free My TV đang bật. Bật Free My TV trong Cài đặt > Hỗ trợ tiếp cận để nút Home đưa nó trở lại.",
+ "Free My TV is on, but the Home button still opens Amazon's: turn on ADB debugging (Settings > My Fire TV > Developer options), then choose Free My TV again.": "Free My TV đã bật, nhưng nút Màn hình chính vẫn mở màn hình của Amazon: hãy bật gỡ lỗi ADB (Cài đặt > Fire TV của tôi > Tùy chọn nhà phát triển), rồi chọn lại Free My TV.",
  "Free My TV is on: new home screen and screensaver, {n} apps turned off.": "Free My TV đã bật: màn hình chính và trình bảo vệ màn hình mới, đã tắt {n} ứng dụng.",
  "Free My TV is on: new home screen, {n} apps turned off.": "Free My TV đã bật: màn hình chính mới, đã tắt {n} ứng dụng.",
  "Free My TV is on: the Home button brings it back.": "Free My TV đang bật: nút Home đưa nó trở lại.",

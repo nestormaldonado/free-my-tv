@@ -80,7 +80,7 @@
  "For You": "Per te",
  "Forecast": "Previsioni",
  "Free My TV is a TV app: install this APK on your Android TV or Google TV (freemytv.io), not on a phone.": "Free My TV è un'app per TV: installa questo APK sulla tua Android TV o Google TV (freemytv.io), non su un telefono.",
- "Free My TV is on. Turn on Free My TV in Settings > Accessibility, so the Home button brings it back.": "Free My TV è attivo. Attiva Free My TV in Impostazioni > Accessibilità, così il tasto Home lo riporta.",
+ "Free My TV is on, but the Home button still opens Amazon's: turn on ADB debugging (Settings > My Fire TV > Developer options), then choose Free My TV again.": "Free My TV è attivo, ma il tasto Home apre ancora la schermata di Amazon: attiva il debug ADB (Impostazioni > La mia Fire TV > Opzioni sviluppatore), poi scegli di nuovo Free My TV.",
  "Free My TV is on: new home screen and screensaver, {n} apps turned off.": "Free My TV è attivo: nuova Home e salvaschermo, {n} app disattivate.",
  "Free My TV is on: new home screen, {n} apps turned off.": "Free My TV è attivo: nuova Home, {n} app disattivate.",
  "Free My TV is on: the Home button brings it back.": "Free My TV è attivo: il tasto Home lo riporta.",

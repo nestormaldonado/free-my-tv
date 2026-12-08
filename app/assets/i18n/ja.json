@@ -80,7 +80,7 @@
  "For You": "おすすめ",
  "Forecast": "予報",
  "Free My TV is a TV app: install this APK on your Android TV or Google TV (freemytv.io), not on a phone.": "Free My TV はテレビ用アプリです。この APK はスマートフォンではなく、Android TV または Google TV にインストールしてください（freemytv.io）。",
- "Free My TV is on. Turn on Free My TV in Settings > Accessibility, so the Home button brings it back.": "Free My TVはオンです。設定 > ユーザー補助でFree My TVをオンにすると、ホームボタンで戻れます。",
+ "Free My TV is on, but the Home button still opens Amazon's: turn on ADB debugging (Settings > My Fire TV > Developer options), then choose Free My TV again.": "Free My TV はオンですが、ホームボタンはまだ Amazon の画面を開きます。ADB デバッグをオンにして（設定 > My Fire TV > 開発者オプション）、もう一度 Free My TV を選んでください。",
  "Free My TV is on: new home screen and screensaver, {n} apps turned off.": "Free My TVがオン：新しいホーム画面とスクリーンセーバー、{n}個のアプリをオフにしました。",
  "Free My TV is on: new home screen, {n} apps turned off.": "Free My TVがオン：新しいホーム画面、{n}個のアプリをオフにしました。",
  "Free My TV is on: the Home button brings it back.": "Free My TVはオンです：ホームボタンで戻れます。",

@@ -80,7 +80,7 @@
  "For You": "為你推薦",
  "Forecast": "天氣預報",
  "Free My TV is a TV app: install this APK on your Android TV or Google TV (freemytv.io), not on a phone.": "Free My TV 是電視應用程式：請把這個 APK 安裝在 Android TV 或 Google TV 上（freemytv.io），而不是手機上。",
- "Free My TV is on. Turn on Free My TV in Settings > Accessibility, so the Home button brings it back.": "Free My TV 已啟用。請在設定 > 無障礙中啟用 Free My TV，讓主畫面按鈕能把它帶回。",
+ "Free My TV is on, but the Home button still opens Amazon's: turn on ADB debugging (Settings > My Fire TV > Developer options), then choose Free My TV again.": "Free My TV 已開啟，但主畫面鍵仍會開啟 Amazon 的主畫面：請開啟 ADB 偵錯（設定 > 我的 Fire TV > 開發人員選項），然後再次選擇 Free My TV。",
  "Free My TV is on: new home screen and screensaver, {n} apps turned off.": "Free My TV 已啟用：已套用新的主畫面和螢幕保護程式，並停用 {n} 個應用程式。",
  "Free My TV is on: new home screen, {n} apps turned off.": "Free My TV 已啟用：已套用新的主畫面，並停用 {n} 個應用程式。",
  "Free My TV is on: the Home button brings it back.": "Free My TV 已啟用：主畫面按鈕可把它帶回。",

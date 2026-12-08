@@ -80,7 +80,7 @@
  "For You": "Для вас",
  "Forecast": "Прогноз",
  "Free My TV is a TV app: install this APK on your Android TV or Google TV (freemytv.io), not on a phone.": "Free My TV — застосунок для телевізора: встановіть цей APK на Android TV або Google TV (freemytv.io), а не на телефон.",
- "Free My TV is on. Turn on Free My TV in Settings > Accessibility, so the Home button brings it back.": "Free My TV увімкнено. Увімкніть Free My TV у Налаштування > Спец. можливості, щоб кнопка «Додому» повертала його.",
+ "Free My TV is on, but the Home button still opens Amazon's: turn on ADB debugging (Settings > My Fire TV > Developer options), then choose Free My TV again.": "Free My TV увімкнено, але кнопка «Додому» досі відкриває екран Amazon: увімкніть налагодження ADB (Налаштування > Мій Fire TV > Параметри розробника) і знову виберіть Free My TV.",
  "Free My TV is on: new home screen and screensaver, {n} apps turned off.": "Free My TV увімкнено: новий головний екран і заставка, вимкнено додатків: {n}.",
  "Free My TV is on: new home screen, {n} apps turned off.": "Free My TV увімкнено: новий головний екран, вимкнено додатків: {n}.",
  "Free My TV is on: the Home button brings it back.": "Free My TV увімкнено: кнопка «Додому» повертає його.",

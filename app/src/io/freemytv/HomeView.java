@@ -307,7 +307,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private boolean drawerOpen;
     private int drawerIndex;
     // Home Settings > Below the shelf = More apps: the drawer holds rows of the apps picked there, as the shelf's cards
-    private boolean drawerApps;
+    private boolean drawerApps;        // what the drawer shows now: More apps, or the inputs and shortcuts
+    private List<HomeApps.Item> drawerClassic = new ArrayList<>(), drawerBelow = new ArrayList<>();
     private int drawerCols = 1, drawerTopRow;   // the first row shown (rows out of sight sit far above the screen)
     private String[] drawerLabels;
     private static final float APPS_TOP = 520, APPS_PITCH = 182;
@@ -2110,7 +2111,6 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     // MARK: - Bottom drawer
 
     private static List<HomeApps.Item> drawerList(Context c) {
-        if (Prefs.BELOW_APPS.equals(Prefs.below())) return HomeApps.belowApps(c);
         List<HomeApps.Item> list = HomeApps.allInputs(c);
         list.addAll(HomeApps.drawerShortcuts(c));
         list.addAll(HomeAssistant.items(c));   // empty unless configured and on in Home Settings
@@ -2126,12 +2126,6 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         }
         int home = inputs;
         while (home < list.size() && list.get(home).kind != HomeApps.HOME_ASSISTANT) home++;
-        boolean apps = Prefs.BELOW_APPS.equals(Prefs.below());
-        if (apps != drawerApps) {
-            drawerApps = apps;
-            same = false;
-            if (drawerOpen) closeDrawer();
-        }
         drawerItems = list;
         drawerInputs = inputs;
         drawerHome = home;
@@ -2229,6 +2223,15 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     }
 
     private void openDrawer() {
+        openDrawer(drawerApps);
+    }
+
+    /** `apps`: More apps (▼ in that mode); else the inputs and shortcuts (the Inputs button and key, always). */
+    private void openDrawer(boolean apps) {
+        if (apps != drawerApps) {
+            drawerApps = apps;
+            setDrawerItems(apps ? drawerBelow : drawerClassic);
+        }
         if (drawerItems.isEmpty()) return;
         drawerOpen = true;
         drawer.target = 1;
@@ -2668,7 +2671,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private boolean inputsOnResume;
 
     private void openInputs() {
-        openDrawer();
+        openDrawer(false);   // the inputs, also where ▼ brings up More apps
         for (int i = 0; i < drawerItems.size(); i++) {
             if (drawerItems.get(i).kind == HomeApps.INPUT) {
                 drawerIndex = i;
@@ -2890,6 +2893,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             final List<HomeApps.Item> recent = from != null ? Recent.order(c, from) : null;
             final List<HomeApps.Item> st = statusList(c);
             final List<HomeApps.Item> d = drawerList(c);
+            final List<HomeApps.Item> b = Prefs.BELOW_APPS.equals(Prefs.below()) ? HomeApps.belowApps(c) : new ArrayList<>();
             final List<HomeApps.Item> o = apps ? HomeApps.others(c) : null;
             final List<HomeApps.Item> top = apps ? HomeApps.topButtons(c) : null;   // they change with Prefs too
             // Only read when it's shown: with the picks or the clock, Continue Watching costs nothing.
@@ -2909,7 +2913,10 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
                     thickFocus = !thickFocus;
                     tilesDirty = drawerDirty = true;
                 }
-                setDrawerItems(d);
+                drawerClassic = d;
+                drawerBelow = b;
+                if (!drawerOpen) drawerApps = Prefs.BELOW_APPS.equals(Prefs.below());
+                setDrawerItems(drawerApps ? b : d);
                 if (o != null && !sheetOpen) setOthers(o);
                 else if (o != null) appsStale = true;   // All Apps is open: its list comes next time
             });
@@ -3347,11 +3354,12 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
                         return;
                     }
                 } else {
-                    if (drawerItems.isEmpty()) {
-                        if (drawerApps) showToast(Ui.tr("Pick the apps for here in Home Settings > Below the shelf."));
+                    boolean apps = Prefs.BELOW_APPS.equals(Prefs.below());
+                    if ((apps ? drawerBelow : drawerClassic).isEmpty()) {
+                        if (apps) showToast(Ui.tr("Pick the apps for here in Home Settings > Below the shelf."));
                         return;
                     }
-                    openDrawer();
+                    openDrawer(apps);
                 }
                 break;
             case Z_HERO:

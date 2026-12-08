@@ -80,7 +80,7 @@
  "For You": "Pro vás",
  "Forecast": "Předpověď",
  "Free My TV is a TV app: install this APK on your Android TV or Google TV (freemytv.io), not on a phone.": "Free My TV je aplikace pro televize: nainstalujte tento APK do Android TV nebo Google TV (freemytv.io), ne do telefonu.",
- "Free My TV is on. Turn on Free My TV in Settings > Accessibility, so the Home button brings it back.": "Free My TV je zapnuté. Zapněte Free My TV v Nastavení > Přístupnost, aby ho tlačítko Domů vrátilo.",
+ "Free My TV is on, but the Home button still opens Amazon's: turn on ADB debugging (Settings > My Fire TV > Developer options), then choose Free My TV again.": "Free My TV je zapnuté, ale tlačítko Domů stále otevírá plochu Amazonu: zapněte ladění ADB (Nastavení > Můj Fire TV > Možnosti pro vývojáře) a pak znovu zvolte Free My TV.",
  "Free My TV is on: new home screen and screensaver, {n} apps turned off.": "Free My TV je zapnuté: nová plocha a spořič, vypnuté aplikace: {n}.",
  "Free My TV is on: new home screen, {n} apps turned off.": "Free My TV je zapnuté: nová plocha, vypnuté aplikace: {n}.",
  "Free My TV is on: the Home button brings it back.": "Free My TV je zapnuté: tlačítko Domů ho vrátí.",
