@@ -1014,18 +1014,49 @@ final class HomeApps {
         it.key = TITLE_KEY;
         it.label = t[1];
         it.uri = NetflixTitles.uri(t[0]);
-        it.setTile(titleTile(t[1]));
+        it.setTile(titleTile(t[1], NetflixArt.file(c)));
         return it;
     }
 
-    /** Whether two sent series are the same card (null for none). */
+    /** Whether two sent series are the same card (null for none): the same series, name and picture. */
     static boolean sameTitle(Item a, Item b) {
-        return a == null ? b == null : b != null && a.uri.equals(b.uri) && a.label.equals(b.label);
+        return a == null ? b == null : b != null && a.uri.equals(b.uri) && a.label.equals(b.label) && a.tile == b.tile;
     }
 
-    /** Netflix's red with the series' name in large type, "Netflix" small above it: one card, made again for a new name. */
-    private static synchronized Bitmap titleTile(String name) {
-        if (titleCard != null && name.equals(titleDrawn)) return titleCard;
+    /**
+     * The series' picture (NetflixArt) with its name over a shade at the bottom; until it comes, or without it,
+     * Netflix's red with the name in large type. One card, made again for a new name or picture.
+     */
+    private static synchronized Bitmap titleTile(String name, File picture) {
+        String drawn = name + "\n" + picture.lastModified();
+        if (titleCard != null && drawn.equals(titleDrawn)) return titleCard;
+        Bitmap art = null;
+        if (picture.isFile()) {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inSampleSize = 2;   // 1280×720 → 640×360, still more than the card's pixels
+            art = BitmapFactory.decodeFile(picture.getPath(), o);
+        }
+        if (art != null) {
+            Bitmap b = Bitmap.createBitmap(TILE_W, TILE_H, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(b);
+            float scale = Math.max(TILE_W / (float) art.getWidth(), TILE_H / (float) art.getHeight());
+            float dw = art.getWidth() * scale, dh = art.getHeight() * scale;
+            canvas.drawBitmap(art, null, new android.graphics.RectF((TILE_W - dw) / 2, (TILE_H - dh) / 2, (TILE_W + dw) / 2, (TILE_H + dh) / 2),
+                    new Paint(Paint.FILTER_BITMAP_FLAG));
+            art.recycle();
+            Paint shade = new Paint();
+            shade.setShader(new LinearGradient(0, TILE_H * 0.45f, 0, TILE_H, 0x00000000, 0xD9000000, Shader.TileMode.CLAMP));
+            canvas.drawRect(0, TILE_H * 0.45f, TILE_W, TILE_H, shade);
+            TextPaint label = new TextPaint(Ui.text(Ui.semibold, 38, 0xFFFFFFFF));
+            label.setTextAlign(Paint.Align.CENTER);
+            float room = TILE_W - 32, wide = label.measureText(name);
+            if (wide > room) label.setTextSize(Math.max(28, 38 * room / wide));
+            canvas.drawText(TextUtils.ellipsize(name, label, room, TextUtils.TruncateAt.END).toString(), TILE_W / 2f, TILE_H - 22, label);
+            b.setHasMipMap(true);
+            titleCard = b;
+            titleDrawn = drawn;
+            return b;
+        }
         Bitmap b = Bitmap.createBitmap(TILE_W, TILE_H, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(b);
         Paint bg = new Paint();
@@ -1049,9 +1080,8 @@ final class HomeApps {
             canvas.drawText(TextUtils.ellipsize(two, big, room, TextUtils.TruncateAt.END).toString(), TILE_W / 2f, TILE_H * 0.83f, big);
         }
         b.setHasMipMap(true);
-        if (titleCard != null && titleCard != b) titleCard = null;   // the old one may still be on screen: let it go
         titleCard = b;
-        titleDrawn = name;
+        titleDrawn = drawn;
         return b;
     }
 

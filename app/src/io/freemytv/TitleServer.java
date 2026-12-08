@@ -177,6 +177,7 @@ final class TitleServer {
                     why = Ui.tr("That isn't a Netflix series link or number.");
                 } else {
                     Prefs.setSentTitle(id, name.isEmpty() ? "Netflix" : name);
+                    NetflixArt.fetch(app, id, name.isEmpty());   // its picture, and its name when none was typed
                 }
             }
             if (ok) {

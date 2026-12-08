@@ -2493,6 +2493,7 @@ public class SettingsActivity extends Activity {
                             return;
                         }
                         Prefs.setSentTitle(id, shown.isEmpty() ? "Netflix" : shown);
+                        NetflixArt.fetch(activity, id, shown.isEmpty());   // its picture, and its name when none was typed
                         invalidate();
                         spoken.focusMoved();
                     })

@@ -477,8 +477,15 @@ final class Prefs {
 
     /** Null or an empty id takes it off the shelf. Written whole and renamed into place. */
     static void setSentTitle(String id, String name) {
+        setSentTitle(id, name, true);
+    }
+
+    /** `fresh`: another series (or none): its picture goes too (NetflixArt fetches the new one). */
+    static void setSentTitle(String id, String name, boolean fresh) {
         File f = new File(app.getFilesDir(), "sent-title");
         synchronized (SENT) {
+            String[] before = sentTitle();
+            if (fresh && (before == null || id == null || !before[0].equals(id))) NetflixArt.file(app).delete();
             if (id == null || id.isEmpty()) {
                 if (!f.delete() && f.exists()) AppLog.w("sent title: not removed");
             } else {
