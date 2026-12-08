@@ -112,6 +112,14 @@ var Prefs = (function () {
     /** The Live TV tile in the drawer's inputs (Home Settings > Live TV), on until turned off on a TV with no
      * antenna; the first top button still opens it. */
     liveInput: function () { return pick('liveInput', true) !== false; },
+    /** Home Settings > Below the shelf: what ↓ from the shelf brings up, 'drawer' (inputs, shortcuts, weather) or
+     * 'apps' (More apps: rows of the apps picked there, belowApps). For older people and low vision, as is the rest. */
+    below: function () { return pick('below', 'drawer') === 'apps' ? 'apps' : 'drawer'; },
+    belowApps: function () { return pick('belowApps', []); },
+    /** Home Settings > Thick focus frame: a thick white frame around the focused app. */
+    thickFocus: function () { return pick('thickFocus', false) === true; },
+    /** Home Settings > Top of the screen = Focused app: the shelf's focused app large at the top, not the picks. */
+    topApp: function () { return pick('topApp', false) === true; },
     /** Home Settings > Clock: '24' or '12', or 'auto' for the language's own; config.properties' clock_format until
      * it's picked on the TV. */
     clockFormat: function () {

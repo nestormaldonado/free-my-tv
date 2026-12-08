@@ -401,8 +401,14 @@
     list = $('tiles').children;
     for (i = 0; i < list.length; i++) setClass(list[i], 'focus', st.zone === Z.SHELF && st.shelf === i);
     revealShelf();
-    list = document.querySelectorAll('#drawer .key');
+    list = document.querySelectorAll('#drawer .item');
     for (i = 0; i < list.length; i++) setClass(list[i], 'focus', st.zone === Z.DRAWER && st.drawer === i);
+    if (drawerMode === 'apps' && $('below')) {   // More apps: the focused row in sight, APPS_ROWS rows at a time
+      var brow = Math.floor(st.drawer / APPS_COLS), brows = Math.ceil(drawerItems.length / APPS_COLS);
+      belowFirst = Math.max(0, Math.min(brows - APPS_ROWS, Math.max(Math.min(belowFirst, brow), brow - APPS_ROWS + 1)));
+      $('below').style.webkitTransform = $('below').style.transform = 'translateY(' + (-belowFirst * APPS_PITCH) + 'px)';
+    }
+    renderBig();
     list = document.querySelectorAll('#apps .cell');
     for (i = 0; i < list.length; i++) setClass(list[i], 'focus', st.zone === Z.APPS && st.grid === i);
     var rows = Math.max(1, Math.ceil(others.length / 5)), r = Math.floor(st.grid / 5), first = Math.max(0, Math.min(rows - 3, r - 1));
@@ -644,9 +650,38 @@
 
   // MARK: - Drawer
 
-  var drawerItems = [], drawerInputs = 0;
+  var drawerItems = [], drawerInputs = 0, drawerMode = 'drawer', belowFirst = 0;
+  var APPS_COLS = 6, APPS_ROWS = 3, APPS_TOP = 520, APPS_PITCH = 182;
+
+  /** The apps picked for More apps (Home Settings > Below the shelf), in their order, the ones still installed. */
+  function belowList() {
+    var ids = Prefs.belowApps(), out = [];
+    for (var i = 0; i < ids.length; i++) for (var j = 0; j < apps.length; j++) if (apps[j].id === ids[i]) out.push(apps[j]);
+    return out;
+  }
+
+  /** More apps: rows of the shelf's cards, with their names, from the shelf's left edge. */
+  function renderBelow() {
+    var d = $('drawer');
+    d.innerHTML = '';
+    var list = belowList(), holder = el('div', '', d);
+    holder.id = 'below';
+    drawerItems = [];
+    drawerInputs = 0;
+    for (var i = 0; i < list.length; i++) {
+      var app = list[i], cell = el('div', 'item dapp', holder);
+      cell.style.left = (80 + (i % APPS_COLS) * 272) + 'px';
+      cell.style.top = (APPS_TOP + Math.floor(i / APPS_COLS) * APPS_PITCH) + 'px';
+      face(app, el('div', 'tile', cell), wordFit(app.title, 224, 30));
+      el('div', 'label', cell, app.title);
+      drawerItems.push({label: app.title, run: launcher(app.id, app.title)});
+      hover(cell, Z.DRAWER, i);
+    }
+    updateFocus();
+  }
 
   function renderDrawer() {
+    if (drawerMode === 'apps') { renderBelow(); return; }
     var d = $('drawer');
     d.innerHTML = '';
     drawerItems = [];
@@ -668,7 +703,7 @@
         el('div', 'row-title', d, tr('Shortcuts')).style.left = (xPos + 4) + 'px';
       }
       if (k === 0 && drawerInputs) el('div', 'row-title', d, tr('Inputs')).style.left = '84px';
-      var item = drawerItems[k], key = el('div', 'key glass' + (item.off ? ' off' : ''), d);
+      var item = drawerItems[k], key = el('div', 'item key glass' + (item.off ? ' off' : ''), d);
       key.style.left = xPos + 'px';
       key.style.width = tw + 'px';
       sym(item.symbol, key);
@@ -681,6 +716,7 @@
   }
 
   function renderPanels() {
+    if (drawerMode === 'apps') return;   // More apps has no weather or prices
     var d = $('drawer');
     var old = d.querySelectorAll('.panel');
     for (var o = 0; o < old.length; o++) d.removeChild(old[o]);
@@ -789,16 +825,21 @@
     }
   }
 
-  function openDrawer() {
+  /** mode: 'apps' (More apps, ↓ in that mode) or 'drawer' (the inputs and shortcuts: the HDMI button, always). */
+  function openDrawer(mode) {
+    mode = mode || 'drawer';
+    if (mode !== drawerMode) { drawerMode = mode; renderDrawer(); }
     if (!drawerItems.length) return;
+    belowFirst = 0;
     var tiles = $('tiles').children;
     st.zone = Z.DRAWER;
-    st.drawer = Math.min(drawerItems.length - 1, nearest(document.querySelectorAll('#drawer .key'), centerX(tiles[st.shelf])));
+    var items = document.querySelectorAll('#drawer .item');
+    st.drawer = Math.min(drawerItems.length - 1, nearest(mode === 'apps' ? Array.prototype.slice.call(items, 0, APPS_COLS) : items, centerX(tiles[st.shelf])));
     updateFocus();
   }
 
   function closeDrawer() {
-    var keys = document.querySelectorAll('#drawer .key');
+    var keys = document.querySelectorAll('#drawer .item');
     st.zone = Z.SHELF;
     if (shelf.length) st.shelf = nearest($('tiles').children, centerX(keys[st.drawer]));
     updateFocus();
@@ -915,7 +956,15 @@
       step: function (d) { cycle('boxInput', ['live', 'hdmi1', 'hdmi2', 'hdmi3', 'hdmi4'], Prefs.boxInput(), d); renderTop(); }});
     rows.push({label: tr('Live TV'), toggle: Prefs.liveInput(),
       step: function () { Prefs.set('liveInput', !Prefs.liveInput()); renderDrawer(); }});
-    rows.push({label: tr('Shelf'), value: '›', shelf: true, step: function (d) { if (d >= 0) openShelfEdit(); }});
+    rows.push({label: tr('Shelf'), value: '›', shelf: true, step: function (d) { if (d >= 0) openShelfEdit(false); }});
+    // For older people and low vision: fewer apps, a clearer focus, the focused app's name in large type.
+    rows.push({label: tr('Below the shelf'), value: Prefs.below() === 'apps' ? tr('More apps') : tr('below|Drawer'), below: true,
+      step: function (d) { cycle('below', ['drawer', 'apps'], Prefs.below(), d); drawerMode = 'drawer'; renderDrawer(); },
+      ok: function () { openShelfEdit(true); }});
+    rows.push({label: tr('Thick focus frame'), toggle: Prefs.thickFocus(),
+      step: function () { Prefs.set('thickFocus', !Prefs.thickFocus()); applyLook(); }});
+    rows.push({label: tr('Top of the screen'), value: Prefs.topApp() ? tr('Focused app') : Data.hasKey() ? tr('Picks') : tr('Clock'),
+      step: function () { Prefs.set('topApp', !Prefs.topApp()); applyLook(); }});
     rows.push({label: tr('About this TV'), value: '›', about: true, step: function (d) { if (d >= 0) openAbout(); }});
     if (TV.canOpenSettings) rows.push({label: tr('TV Settings'), value: '›', step: function (d) { if (d >= 0) tvSettings(); }});
     return rows;
@@ -1299,8 +1348,10 @@
 
   // MARK: - Shelf editor: which apps, in what order
 
+  var editingBelow = false;   // the editor holds More apps' apps (Home Settings > Below the shelf), not the shelf's
+
   function editList() {
-    var ids = shelf.map(function (a) { return a.id; });
+    var ids = editingBelow ? belowList().map(function (a) { return a.id; }) : shelf.map(function (a) { return a.id; });
     return {ids: ids, rows: apps.slice().sort(function (a, b) {
       var ia = ids.indexOf(a.id), ib = ids.indexOf(b.id);
       if (ia >= 0 || ib >= 0) return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
@@ -1313,7 +1364,7 @@
     box.innerHTML = '';
     var title = el('div', 'title', box);
     sym('apps', title);
-    title.appendChild(document.createTextNode(tr('Shelf')));
+    title.appendChild(document.createTextNode(editingBelow ? tr('More apps') : tr('Shelf')));
     var list = el('div', 'list', box), holder = el('div', 'rows', list);
     list.style.height = Math.min(e.rows.length, 7) * 78 + 'px';
     for (var i = 0; i < e.rows.length; i++) {
@@ -1326,7 +1377,8 @@
     updateFocus();
   }
 
-  function openShelfEdit() {
+  function openShelfEdit(below) {
+    editingBelow = !!below;
     setClass($('settings'), 'open', false);
     st.zone = Z.EDIT;
     st.edit = 0;
@@ -1348,9 +1400,14 @@
       ids.splice(at, 1);
       ids.splice(to, 0, app.id);
     }
-    Prefs.set('shelf', ids);
-    pickShelf();
-    renderShelf();
+    if (editingBelow) {
+      Prefs.set('belowApps', ids);
+      if (drawerMode === 'apps') renderDrawer();
+    } else {
+      Prefs.set('shelf', ids);
+      pickShelf();
+      renderShelf();
+    }
     var again = editList();
     for (var i = 0; i < again.rows.length; i++) if (again.rows[i].id === app.id) st.edit = i;
     renderShelfEdit();
@@ -1412,7 +1469,7 @@
       case Z.TOP:
         if (st.top < 3) return;
         if (st.top === 3) { var box2 = boxTV(); if (box2) launcher(box2.id, boxLabel())(); }
-        else if (st.top === 4) { st.zone = Z.SHELF; openDrawer(); st.drawer = 1 < drawerInputs ? 1 : 0; updateFocus(); }
+        else if (st.top === 4) { st.zone = Z.SHELF; openDrawer('drawer'); st.drawer = 1 < drawerInputs ? 1 : 0; updateFocus(); }
         else openSettings();
         return;
       case Z.CARDS:
@@ -1429,7 +1486,7 @@
         if (others[st.grid]) launcher(others[st.grid].id, others[st.grid].title)();
         return;
       case Z.SETTINGS:
-        if (rowsNow[st.row]) { rowsNow[st.row].step(1); if (st.zone === Z.SETTINGS) renderSettings(); }
+        if (rowsNow[st.row]) { (rowsNow[st.row].ok || rowsNow[st.row].step)(1); if (st.zone === Z.SETTINGS) renderSettings(); }
         return;
       case Z.EDIT:
         editShelf(0);
@@ -1467,9 +1524,14 @@
     switch (st.zone) {
       case Z.SHELF:
         if (dx) st.shelf = Math.max(0, Math.min(shelf.length - 1, st.shelf + dx));
-        else if (dy > 0) { openDrawer(); return; }
+        else if (dy > 0) {
+          if (Prefs.below() === 'apps' && !belowList().length) { toast(tr('Pick the apps for here in Home Settings > Below the shelf.')); return; }
+          openDrawer(Prefs.below());
+          return;
+        }
         else if (dy < 0) {
-          if (cards.length) { st.zone = Z.CARDS; st.card = nearest(cardNodes, centerX(tiles[st.shelf])); }
+          if (Prefs.topApp()) { st.zone = Z.TOP; st.top = 3; }   // the picks are hidden: up to the buttons
+          else if (cards.length) { st.zone = Z.CARDS; st.card = nearest(cardNodes, centerX(tiles[st.shelf])); }
           else { st.zone = Z.TOP; st.top = Data.hasKey() ? st.tab : 3; }
         }
         break;
@@ -1480,15 +1542,20 @@
         break;
       case Z.TOP:
         if (dx) {
-          st.top = Math.max(Data.hasKey() ? 0 : 3, Math.min(5, st.top + dx));   // without the picks the tabs can't hold focus
+          st.top = Math.max(Data.hasKey() && !Prefs.topApp() ? 0 : 3, Math.min(5, st.top + dx));   // without the picks the tabs can't hold focus
           if (st.top < 3) selectTab(st.top);   // as on Apple TV: focusing a tab selects it
         } else if (dy > 0) {
-          if (cards.length) { st.zone = Z.CARDS; st.card = Math.min(cards.length - 1, st.top < 3 ? 0 : cards.length - 1); }
+          if (cards.length && !Prefs.topApp()) { st.zone = Z.CARDS; st.card = Math.min(cards.length - 1, st.top < 3 ? 0 : cards.length - 1); }
           else st.zone = Z.SHELF;
         }
         break;
       case Z.DRAWER:
-        if (dx) st.drawer = Math.max(0, Math.min(drawerItems.length - 1, st.drawer + dx));
+        if (drawerMode === 'apps') {   // a grid: ↑ from its first row goes back to the shelf
+          var at = st.drawer + dx + dy * APPS_COLS;
+          if (dy < 0 && st.drawer < APPS_COLS) { closeDrawer(); return; }
+          if (dy > 0 && at >= drawerItems.length && Math.floor(st.drawer / APPS_COLS) < Math.floor((drawerItems.length - 1) / APPS_COLS)) at = drawerItems.length - 1;
+          if (at >= 0 && at < drawerItems.length && (dx === 0 || Math.floor(at / APPS_COLS) === Math.floor(st.drawer / APPS_COLS))) st.drawer = at;
+        } else if (dx) st.drawer = Math.max(0, Math.min(drawerItems.length - 1, st.drawer + dx));
         else if (dy < 0) { closeDrawer(); return; }
         break;
       case Z.APPS:
@@ -1523,7 +1590,7 @@
     if (st.zone === Z.EDIT) {
       setClass($('shelfedit'), 'open', false);
       openSettings();
-      for (var i = 0; i < rowsNow.length; i++) if (rowsNow[i].shelf) st.row = i;   // back on the Shelf row, whatever follows it
+      for (var i = 0; i < rowsNow.length; i++) if (editingBelow ? rowsNow[i].below : rowsNow[i].shelf) st.row = i;   // back on its row
       updateFocus();
       return;
     }
@@ -1748,7 +1815,33 @@
 
   // MARK: - Start
 
+  /** Home Settings' Thick focus frame and Top of the screen, as classes on the body (home.css). */
+  function applyLook() {
+    setClass(body, 'thick', Prefs.thickFocus());
+    setClass(body, 'topapp', Prefs.topApp());
+    bigId = null;
+    renderBig();
+  }
+
+  var bigId = null;
+
+  /** Top of the screen = Focused app: the shelf's focused app, large; with the focus elsewhere, the clock. */
+  function renderBig() {
+    var app = Prefs.topApp() && st.zone === Z.SHELF ? shelf[st.shelf] : null;
+    setClass(body, 'noapp', !app);
+    if (!app || app.id === bigId) return;
+    bigId = app.id;
+    var box = $('bigapp'), f = box.firstChild;
+    f.innerHTML = '';
+    f.style.background = '';
+    face(app, f, wordFit(app.title, 640, 96));
+    box.childNodes[1].textContent = app.title;
+    box.childNodes[2].textContent = tr('Press OK to open it');
+    fitLogos(box);
+  }
+
   function renderAll() {
+    applyLook();
     renderTop();
     renderQuotes();
     cards = [];
@@ -1803,7 +1896,9 @@
 
   /** drawer_first: the home screen rests with the drawer open (shelf in the middle, inputs and weather below). */
   function restInDrawer() {
-    if (!CONFIG.drawerFirst || !drawerItems.length || st.zone !== Z.SHELF) return;
+    if (!CONFIG.drawerFirst || st.zone !== Z.SHELF) return;
+    if (drawerMode !== 'drawer') { drawerMode = 'drawer'; renderDrawer(); }
+    if (!drawerItems.length) return;
     st.zone = Z.DRAWER;
     st.drawer = 0;
     updateFocus();
